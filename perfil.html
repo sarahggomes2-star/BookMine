@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meu perfil | Bookmine</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
+<script src="bookmine.js"></script>
+</head>
+<body>
+<header><a class="logo" href="index.html">book<b>mine</b></a></header>
+<main>
+  <h1>Meu perfil</h1>
+  <p id="aviso" class="aviso" hidden></p>
+  <div id="conteudo" hidden>
+    <p id="usuario" class="user"></p>
+    <form id="f">
+      <label>Seu nome <input name="nome" maxlength="60" required></label>
+      <label>Sobre você <small>até 300 caracteres</small><textarea name="bio" maxlength="300"></textarea></label>
+      <div class="acoes">
+        <button class="btn lime" type="submit">Salvar</button>
+        <button class="btn sec" type="button" id="sair">Sair</button>
+      </div>
+    </form>
+  </div>
+</main>
+<script>
+const f = document.getElementById("f"), aviso = document.getElementById("aviso"),
+      conteudo = document.getElementById("conteudo"), usuario = document.getElementById("usuario");
+(async () => {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { location.replace("entrar.html"); return; }
+  const { data: p, error } = await sb.from("profiles").select("username,display_name,bio").eq("id", session.user.id).single();
+  if (error) return msg(aviso, "Não foi possível carregar seu perfil. Tente recarregar a página.");
+  usuario.textContent = "@" + p.username;
+  f.nome.value = p.display_name;
+  f.bio.value = p.bio || "";
+  conteudo.hidden = false;
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const { error } = await sb.from("profiles")
+      .update({ display_name: f.nome.value.trim(), bio: f.bio.value.trim() || null })
+      .eq("id", session.user.id);
+    if (error) msg(aviso, "Não foi possível salvar. Tente de novo.");
+    else msg(aviso, "Perfil salvo!", "ok");
+  });
+  document.getElementById("sair").addEventListener("click", async () => {
+    await sb.auth.signOut();
+    location.href = "entrar.html";
+  });
+})();
+</script>
+</body>
+</html>
