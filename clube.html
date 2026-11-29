@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clube | Bookmine</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
+<script src="bookmine.js"></script>
+</head>
+<body class="wide">
+<header></header>
+<main>
+  <p id="aviso" class="aviso" hidden></p>
+  <div id="conteudo" hidden>
+    <span id="genero" class="tag" hidden></span>
+    <h1 id="nome"></h1>
+    <p id="info" class="sub"></p>
+    <p id="descricao"></p>
+    <div id="acao" class="acoes" style="margin-top:24px"></div>
+  </div>
+</main>
+<script>
+montarNav();
+const aviso = document.getElementById("aviso"), conteudo = document.getElementById("conteudo"), acao = document.getElementById("acao");
+const slug = new URLSearchParams(location.search).get("c");
+function botao(texto, classe, fn) {
+  const b = document.createElement("button");
+  b.className = "btn " + classe; b.textContent = texto;
+  if (fn) b.addEventListener("click", fn); else b.disabled = true;
+  acao.appendChild(b);
+}
+(async () => {
+  if (!slug) return msg(aviso, "Clube não encontrado.");
+  const { data: c, error } = await sb.from("clubs")
+    .select("id,name,description,genre,entry_type,members_count,owner_id").eq("slug", slug).maybeSingle();
+  if (error) return msg(aviso, "Não foi possível carregar o clube. Tente recarregar a página.");
+  if (!c) return msg(aviso, "Clube não encontrado.");
+  document.title = c.name + " | Bookmine";
+  document.getElementById("nome").textContent = c.name;
+  document.getElementById("descricao").textContent = c.description || "";
+  if (c.genre) { const g = document.getElementById("genero"); g.textContent = c.genre; g.hidden = false; }
+  const { data: dono } = await sb.from("profiles").select("username").eq("id", c.owner_id).maybeSingle();
+  document.getElementById("info").textContent =
+    "Criado por @" + (dono ? dono.username : "?") + " · " + c.members_count + (c.members_count === 1 ? " membro" : " membros") +
+    " · " + (c.entry_type === "open" ? "entrada aberta" : "entrada por aprovação");
+  conteudo.hidden = false;
+
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return botao("Entrar para participar", "lime", () => { location.href = "entrar.html"; });
+  const { data: m } = await sb.from("club_members").select("role,status")
+    .eq("club_id", c.id).eq("user_id", session.user.id).maybeSingle();
+  if (m && m.role === "owner") return botao("Você organiza este clube", "sec");
+  if (m && m.status === "active") return botao("Você é membro deste clube", "sec");
+  if (m && m.status === "pending") return botao("Pedido enviado, aguardando aprovação", "sec");
+  botao(c.entry_type === "open" ? "Entrar no clube" : "Pedir para entrar", "lime", async () => {
+    const { error } = await sb.from("club_members").insert({ club_id: c.id, user_id: session.user.id });
+    if (error) { console.error(error); return msg(aviso, "Não foi possível entrar. Detalhe técnico: " + error.message); }
+    location.reload();
+  });
+})();
+</script>
+</body>
+</html>

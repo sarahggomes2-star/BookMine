@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Descobrir clubes | Bookmine</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
+<script src="bookmine.js"></script>
+</head>
+<body class="wide">
+<header></header>
+<main>
+  <h1>Descubra clubes de leitura</h1>
+  <p class="sub">Entre em um clube ou crie o seu. Criar e participar é grátis.</p>
+  <p id="aviso" class="aviso" hidden></p>
+  <div id="lista" class="cards"></div>
+</main>
+<script>
+montarNav();
+const lista = document.getElementById("lista"), aviso = document.getElementById("aviso");
+(async () => {
+  const { data, error } = await sb.from("clubs")
+    .select("slug,name,description,genre,members_count")
+    .order("created_at", { ascending: false }).limit(60);
+  if (error) return msg(aviso, "Não foi possível carregar os clubes. Tente recarregar a página.");
+  if (!data.length) {
+    lista.className = "";
+    lista.innerHTML = '<p class="vazio">Ainda não há clubes por aqui. <a href="criar-clube.html">Crie o primeiro!</a></p>';
+    return;
+  }
+  data.forEach((c) => {
+    const a = document.createElement("a");
+    a.className = "card";
+    a.href = "clube.html?c=" + encodeURIComponent(c.slug);
+    if (c.genre) { const t = document.createElement("span"); t.className = "tag"; t.textContent = c.genre; a.appendChild(t); }
+    const h = document.createElement("h3"); h.textContent = c.name; a.appendChild(h);
+    const p = document.createElement("p"); p.textContent = (c.description || "").slice(0, 110); a.appendChild(p);
+    const s = document.createElement("small"); s.textContent = c.members_count + (c.members_count === 1 ? " membro" : " membros"); a.appendChild(s);
+    lista.appendChild(a);
+  });
+})();
+</script>
+</body>
+</html>

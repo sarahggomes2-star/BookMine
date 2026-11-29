@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Criar clube | Bookmine</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
+<script src="bookmine.js"></script>
+</head>
+<body>
+<header></header>
+<main>
+  <h1>Crie seu clube</h1>
+  <p class="sub">Clubes gratuitos não têm assinatura. Você pode mudar os detalhes depois.</p>
+  <p id="aviso" class="aviso" hidden></p>
+  <form id="f">
+    <label>Nome do clube <input name="nome" minlength="3" maxlength="80" required></label>
+    <label>Endereço do clube <small>bookmine/clube.html?c=<span id="previa">seu-clube</span></small>
+      <input name="slug" minlength="3" maxlength="50" required autocapitalize="none"></label>
+    <label>Gênero principal
+      <select name="genero">
+        <option value="">Variado</option><option>Fantasia</option><option>Ficção científica</option>
+        <option>Romance</option><option>Terror</option><option>Não ficção</option><option>Clássicos</option>
+      </select></label>
+    <label>Descrição <small>até 1000 caracteres</small><textarea name="descricao" maxlength="1000"></textarea></label>
+    <div class="radios">
+      <label><input type="radio" name="entrada" value="open" checked> <span>Entrada aberta: qualquer pessoa entra na hora.</span></label>
+      <label><input type="radio" name="entrada" value="approval"> <span>Entrada por aprovação: você aceita cada pedido.</span></label>
+    </div>
+    <button class="btn lime" type="submit">Criar clube</button>
+  </form>
+</main>
+<script>
+montarNav();
+const f = document.getElementById("f"), aviso = document.getElementById("aviso"), btn = f.querySelector("button");
+const slugar = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50);
+let manual = false;
+const previa = () => { document.getElementById("previa").textContent = f.slug.value || "seu-clube"; };
+f.slug.addEventListener("input", () => { manual = true; previa(); });
+f.nome.addEventListener("input", () => { if (!manual) { f.slug.value = slugar(f.nome.value); previa(); } });
+(async () => {
+  const session = await exigirLogin();
+  if (!session) return;
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    msg(aviso, "");
+    const slug = f.slug.value.trim().toLowerCase();
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) || slug.length < 3) return msg(aviso, "O endereço deve ter pelo menos 3 caracteres: letras minúsculas, números e hífens (sem espaços ou acentos).");
+    btn.disabled = true;
+    const { error } = await sb.from("clubs").insert({
+      slug, name: f.nome.value.trim(), genre: f.genero.value || null,
+      description: f.descricao.value.trim() || null,
+      entry_type: f.entrada.value, owner_id: session.user.id
+    });
+    btn.disabled = false;
+    if (error) {
+      console.error(error);
+      return msg(aviso, error.code === "23505" ? "Já existe um clube com esse endereço. Mude o endereço e tente de novo." : "Não foi possível criar o clube. Detalhe técnico: " + error.message);
+    }
+    location.href = "clube.html?c=" + encodeURIComponent(slug);
+  });
+})();
+</script>
+</body>
+</html>
